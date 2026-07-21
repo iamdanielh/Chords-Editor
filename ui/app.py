@@ -66,6 +66,15 @@ def _apply_platform_fonts() -> None:
             "font_section":     ("Helvetica Neue", 10),
         }
         THEME.update(replacements)
+    elif sys.platform.startswith("linux"):
+        THEME.update({
+            "font_ui":          ("DejaVu Sans", 10),
+            "font_list":        ("DejaVu Sans", 12),
+            "font_mono":        ("DejaVu Sans Mono", 11),
+            "font_stage":       ("DejaVu Sans Mono", 22),
+            "font_chord_stage": ("DejaVu Sans Mono", 18),
+            "font_section":     ("DejaVu Sans", 9),
+        })
 
 
 # ----------------------------------------------------------------------

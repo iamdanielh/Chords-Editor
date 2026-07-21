@@ -1,6 +1,7 @@
 """Punto de entrada de la aplicación HymnChords."""
 
 from __future__ import annotations
+import sys
 import tkinter as tk
 
 from database.config import load_config
@@ -22,8 +23,14 @@ def main() -> None:
     root.geometry("1200x750")
     root.minsize(900, 600)
     try:
-        root.iconbitmap(str(resource_path("assets/icon.ico")))
-    except tk.TclError:
+        if sys.platform.startswith("linux"):
+            # tkinter en Linux no lee .ico: se usa un PNG con iconphoto.
+            root.iconphoto(
+                True,
+                tk.PhotoImage(file=str(resource_path("assets/Ilahi-iconAPP.png"))))
+        else:
+            root.iconbitmap(str(resource_path("assets/icon.ico")))
+    except (tk.TclError, OSError):
         pass  # sin ícono no es fatal
 
     App(root, db)
