@@ -107,6 +107,7 @@ class EditView(ctk.CTkFrame):
         self.song_list = SongList(
             paned, self.db, on_select=self.load_song,
             on_new=self._new_song, on_delete=self._confirm_delete,
+            on_search_online=self._open_online_search,
         )
         paned.add(self.song_list, minsize=180, width=240, stretch="never")
 

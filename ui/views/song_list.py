@@ -34,6 +34,7 @@ class SongList(ctk.CTkFrame):
         on_select: Callable[[int], None],
         on_new: Callable[[], None],
         on_delete: Callable[[int, str], None],
+        on_search_online: Callable[[], None] | None = None,
     ) -> None:
         super().__init__(
             parent, fg_color=THEME["surface"], width=PANEL_WIDTH, corner_radius=0
@@ -42,6 +43,7 @@ class SongList(ctk.CTkFrame):
         self._on_select = on_select
         self._on_new = on_new
         self._on_delete = on_delete
+        self._on_search_online = on_search_online
 
         self._selected_id: int | None = None
         self._row_labels: dict[int, ctk.CTkLabel] = {}  # song_id -> label del título
@@ -99,7 +101,15 @@ class SongList(ctk.CTkFrame):
         ctk.CTkButton(
             self, text="+  Nueva canción", command=self._on_new,
             **ctk_button_style("accent", THEME["font_list"]),
-        ).pack(fill="x", padx=10, pady=(6, 8))
+        ).pack(fill="x", padx=10, pady=(6, 4))
+
+        # Buscar y descargar canciones de repositorios online (junto a "Nueva":
+        # ambas acciones son "traer una canción a la biblioteca").
+        if self._on_search_online is not None:
+            ctk.CTkButton(
+                self, text="🔎  Buscar online", command=self._on_search_online,
+                **ctk_button_style("normal", THEME["font_list"]),
+            ).pack(fill="x", padx=10, pady=(0, 8))
 
         # Área de lista con scroll nativo de CustomTkinter (reemplaza el Canvas)
         self._scroll = ctk.CTkScrollableFrame(self, fg_color=THEME["surface"])
