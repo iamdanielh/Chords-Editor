@@ -195,6 +195,10 @@ class EditView(ctk.CTkFrame):
         menu.add_command(label="Exportar canción…", command=self._export_song)
         menu.add_command(label="Exportar por autor…", command=self._export_by_author)
         menu.add_separator()
+        menu.add_command(label="Buscar canciones online…", command=self._open_online_search)
+        menu.add_command(label="Importar ChordPro…", command=self._import_chordpro)
+        menu.add_command(label="Exportar ChordPro…", command=self._export_chordpro)
+        menu.add_separator()
         menu.add_command(label="Exportar a PDF…", command=self._export_pdf)
         menubtn["menu"] = menu
         menubtn.pack(side="left", padx=(0, 8))
@@ -657,6 +661,59 @@ class EditView(ctk.CTkFrame):
     def _export_by_author(self) -> None:
         """Abre el diálogo para exportar todas las canciones de un autor (cancionero)."""
         AuthorExportDialog(self, self.db, on_status=self._set_status)
+
+    # ------------------------------------------------------------------
+    # ChordPro / OnSong (importar de archivo, exportar, buscar online)
+    # ------------------------------------------------------------------
+
+    def _import_chordpro(self) -> None:
+        """Importa un cifrado ChordPro/OnSong (.cho, .chordpro, .pro, .onsong…)."""
+        path = filedialog.askopenfilename(
+            parent=self, title="Importar ChordPro",
+            filetypes=[("ChordPro / OnSong",
+                        "*.cho *.chopro *.chordpro *.pro *.crd *.onsong *.txt"),
+                       ("Todos", "*.*")],
+        )
+        if not path:
+            return
+        try:
+            with open(path, "r", encoding="utf-8", errors="replace") as file:
+                text = file.read()
+        except OSError as exc:
+            messagebox.showerror("Importar ChordPro", str(exc), parent=self)
+            return
+        import os
+        from utils import chordpro
+        fallback = os.path.splitext(os.path.basename(path))[0]
+        song = chordpro.parse_chordpro(text, default_title=fallback)
+        self._import_one(song)
+
+    def _export_chordpro(self) -> None:
+        """Exporta la canción abierta a un archivo ChordPro (.cho)."""
+        if self.song is None:
+            self._set_status("No hay canción para exportar")
+            return
+        from utils import chordpro
+        from utils.song_io import safe_filename
+        path = filedialog.asksaveasfilename(
+            parent=self, title="Exportar ChordPro", defaultextension=".cho",
+            initialfile=safe_filename(self.song.title) + ".cho",
+            filetypes=[("ChordPro", "*.cho *.chordpro *.pro"), ("Todos", "*.*")],
+        )
+        if not path:
+            return
+        try:
+            with open(path, "w", encoding="utf-8") as file:
+                file.write(chordpro.song_to_chordpro(self.song))
+        except OSError as exc:
+            messagebox.showerror("Exportar ChordPro", str(exc), parent=self)
+            return
+        self._set_status(f"Exportada (ChordPro): {self.song.title}")
+
+    def _open_online_search(self) -> None:
+        """Abre el buscador de canciones en repositorios online (ChordPro)."""
+        from ui.views.online_search import OnlineSearchDialog
+        OnlineSearchDialog(self, on_import=self._import_one)
 
     def _title_exists(self, title: str) -> bool:
         """True si ya hay una canción con ese título exacto (ignorando mayúsculas)."""
