@@ -1,4 +1,4 @@
-"""Punto de entrada de la aplicación HymnChords."""
+"""Punto de entrada de la aplicación Ilahi (antes 'HymnChords' en el código)."""
 
 from __future__ import annotations
 import os
@@ -52,7 +52,7 @@ def main() -> None:
 
     root = tk.Tk()
     _apply_hidpi_scaling(root)
-    root.title("HymnChords")
+    root.title("Ilahi")
     root.geometry("1200x750")
     root.minsize(900, 600)
     try:
@@ -60,9 +60,9 @@ def main() -> None:
             # tkinter en Linux no lee .ico: se usa un PNG con iconphoto.
             root.iconphoto(
                 True,
-                tk.PhotoImage(file=str(resource_path("assets/Ilahi-iconAPP.png"))))
+                tk.PhotoImage(file=str(resource_path("assets/ilahi.png"))))
         else:
-            root.iconbitmap(str(resource_path("assets/icon.ico")))
+            root.iconbitmap(str(resource_path("assets/ilahi.ico")))
     except (tk.TclError, OSError):
         pass  # sin ícono no es fatal
 
