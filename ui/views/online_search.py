@@ -18,8 +18,8 @@ import customtkinter as ctk
 
 from models.song import Song
 from utils import chordpro
-from utils.song_source import (DEFAULT_REPOSITORY, RemoteSong, SongRepository,
-                               SongSourceError)
+from utils.song_source import (DEFAULT_REPOSITORIES, DEFAULT_REPOSITORY,
+                               RemoteSong, SongSourceError)
 from ui.app import THEME, ctk_button_style
 
 # Tope de filas dibujadas a la vez. Cada fila es un widget con imagen (esquinas
@@ -35,11 +35,19 @@ class OnlineSearchDialog(ctk.CTkToplevel):
         self,
         parent: tk.Misc,
         on_import: Callable[[Song], None],
-        repository: SongRepository | None = None,
+        repository=None,
     ) -> None:
         super().__init__(parent)
         self._on_import = on_import
-        self._repo = repository or DEFAULT_REPOSITORY
+        # Fuentes seleccionables: «Todas» (todas combinadas) + cada repo suelto.
+        if repository is not None:
+            self._sources = {repository.label: repository}
+            self._repo = repository
+        else:
+            self._sources = {DEFAULT_REPOSITORY.label: DEFAULT_REPOSITORY}
+            for repo in DEFAULT_REPOSITORIES:
+                self._sources[repo.label] = repo
+            self._repo = DEFAULT_REPOSITORY
         self._req = 0  # id de la petición en curso (descarta respuestas viejas)
 
         self.title("Buscar canciones online")
@@ -54,10 +62,16 @@ class OnlineSearchDialog(ctk.CTkToplevel):
     # -- construcción de la UI ----------------------------------------
 
     def _build(self) -> None:
-        ctk.CTkLabel(
-            self, text=f"Repositorio: {self._repo.owner}/{self._repo.repo}",
-            text_color=THEME["text_muted"], font=THEME["font_ui"],
-        ).pack(padx=16, pady=(14, 4), anchor="w")
+        source_row = ctk.CTkFrame(self, fg_color="transparent")
+        source_row.pack(padx=16, pady=(14, 6), fill="x")
+        ctk.CTkLabel(source_row, text="Fuente:", text_color=THEME["text_muted"],
+                     font=THEME["font_ui"]).pack(side="left", padx=(0, 8))
+        self._source_var = tk.StringVar(value=self._repo.label)
+        ctk.CTkOptionMenu(
+            source_row, variable=self._source_var, values=list(self._sources),
+            command=self._on_source_change, font=THEME["font_ui"],
+            dropdown_font=THEME["font_ui"],
+        ).pack(side="left", fill="x", expand=True)
 
         bar = ctk.CTkFrame(self, fg_color="transparent")
         bar.pack(padx=16, fill="x")
@@ -87,6 +101,10 @@ class OnlineSearchDialog(ctk.CTkToplevel):
     # -- búsqueda / listado (en hilo) ---------------------------------
 
     def _on_search(self) -> None:
+        self._load(query=self._entry.get())
+
+    def _on_source_change(self, label: str) -> None:
+        self._repo = self._sources[label]
         self._load(query=self._entry.get())
 
     def _load(self, query: str) -> None:
