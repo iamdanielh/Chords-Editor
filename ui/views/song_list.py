@@ -35,6 +35,7 @@ class SongList(ctk.CTkFrame):
         on_new: Callable[[], None],
         on_delete: Callable[[int, str], None],
         on_search_online: Callable[[], None] | None = None,
+        on_import_file: Callable[[], None] | None = None,
     ) -> None:
         super().__init__(
             parent, fg_color=THEME["surface"], width=PANEL_WIDTH, corner_radius=0
@@ -44,6 +45,7 @@ class SongList(ctk.CTkFrame):
         self._on_new = on_new
         self._on_delete = on_delete
         self._on_search_online = on_search_online
+        self._on_import_file = on_import_file
 
         self._selected_id: int | None = None
         self._row_labels: dict[int, ctk.CTkLabel] = {}  # song_id -> label del título
@@ -98,24 +100,43 @@ class SongList(ctk.CTkFrame):
                     **ctk_button_style("normal", THEME["font_list"]),
                 ).pack(side="left", padx=(4, 0))
 
-        ctk.CTkButton(
-            self, text="+  Nueva canción", command=self._on_new,
+        # Único punto de entrada para "traer una canción a la biblioteca": crear
+        # en blanco, buscar online o importar de archivo. Un clic abre el menú
+        # (ver _open_add_menu); las opciones online/importar solo aparecen si se
+        # pasaron sus callbacks.
+        self._add_btn = ctk.CTkButton(
+            self, text="+  Agregar canción  ▾", command=self._open_add_menu,
             **ctk_button_style("accent", THEME["font_list"]),
-        ).pack(fill="x", padx=10, pady=(6, 4))
-
-        # Buscar y descargar canciones de repositorios online (junto a "Nueva":
-        # ambas acciones son "traer una canción a la biblioteca").
-        if self._on_search_online is not None:
-            ctk.CTkButton(
-                self, text="🔎  Buscar online", command=self._on_search_online,
-                **ctk_button_style("normal", THEME["font_list"]),
-            ).pack(fill="x", padx=10, pady=(0, 8))
+        )
+        self._add_btn.pack(fill="x", padx=10, pady=(6, 8))
 
         # Área de lista con scroll nativo de CustomTkinter (reemplaza el Canvas)
         self._scroll = ctk.CTkScrollableFrame(self, fg_color=THEME["surface"])
         self._scroll.pack(fill="both", expand=True, padx=(6, 4), pady=(0, 10))
 
         self._search_var.trace_add("write", lambda *_: self.refresh())
+
+    def _open_add_menu(self) -> None:
+        """Despliega, bajo el botón, las formas de agregar una canción."""
+        menu = tk.Menu(
+            self, tearoff=0, bg=THEME["surface2"], fg=THEME["text"],
+            activebackground=THEME["border"], activeforeground=THEME["text"],
+            font=THEME["font_list"],
+        )
+        menu.add_command(label="✍  En blanco", command=self._on_new)
+        if self._on_search_online is not None:
+            menu.add_command(label="🔎  Buscar online",
+                             command=self._on_search_online)
+        if self._on_import_file is not None:
+            menu.add_command(label="📁  Importar de archivo…",
+                             command=self._on_import_file)
+        # Se ancla justo debajo del botón, alineado a su borde izquierdo.
+        x = self._add_btn.winfo_rootx()
+        y = self._add_btn.winfo_rooty() + self._add_btn.winfo_height()
+        try:
+            menu.tk_popup(x, y)
+        finally:
+            menu.grab_release()
 
     # ------------------------------------------------------------------
     # Filas

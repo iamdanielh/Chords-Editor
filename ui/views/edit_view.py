@@ -108,6 +108,7 @@ class EditView(ctk.CTkFrame):
             paned, self.db, on_select=self.load_song,
             on_new=self._new_song, on_delete=self._confirm_delete,
             on_search_online=self._open_online_search,
+            on_import_file=self._import_file,
         )
         paned.add(self.song_list, minsize=180, width=240, stretch="never")
 
@@ -192,12 +193,10 @@ class EditView(ctk.CTkFrame):
             menubtn, tearoff=0, bg=THEME["surface2"], fg=THEME["text"],
             activebackground=THEME["border"], activeforeground=THEME["text"],
         )
-        menu.add_command(label="Importar canción o cancionero…", command=self._import_song)
+        # Importar / buscar online viven en el botón "Agregar canción". Aquí solo
+        # exportaciones (un menú "Archivo" es el lugar natural para "guardar como").
         menu.add_command(label="Exportar canción…", command=self._export_song)
         menu.add_command(label="Exportar por autor…", command=self._export_by_author)
-        menu.add_separator()
-        menu.add_command(label="Buscar canciones online…", command=self._open_online_search)
-        menu.add_command(label="Importar ChordPro…", command=self._import_chordpro)
         menu.add_command(label="Exportar ChordPro…", command=self._export_chordpro)
         menu.add_separator()
         menu.add_command(label="Exportar a PDF…", command=self._export_pdf)
@@ -596,28 +595,6 @@ class EditView(ctk.CTkFrame):
             return
         self._set_status(f"Exportada: {self.song.title}")
 
-    def _import_song(self) -> None:
-        """Importa desde un .hymnchords: una canción suelta o un cancionero completo."""
-        ext = song_io.SONG_FILE_EXTENSION
-        path = filedialog.askopenfilename(
-            parent=self, title="Importar canción o cancionero",
-            filetypes=[("HymnChords", f"*{ext}"), ("Todos", "*.*")],
-        )
-        if not path:
-            return
-        try:
-            songs = song_io.load_songs(path)
-        except song_io.SongIOError as exc:
-            messagebox.showerror("Importar", str(exc), parent=self)
-            return
-
-        if not songs:
-            messagebox.showinfo("Importar", "El archivo no contiene canciones.", parent=self)
-        elif len(songs) == 1:
-            self._import_one(songs[0])
-        else:
-            self._import_many(songs)
-
     def _import_one(self, song: Song) -> None:
         """Importa una única canción como copia nueva (avisa si el título ya existe)."""
         if self._title_exists(song.title) and not messagebox.askyesno(
@@ -667,27 +644,59 @@ class EditView(ctk.CTkFrame):
     # ChordPro / OnSong (importar de archivo, exportar, buscar online)
     # ------------------------------------------------------------------
 
-    def _import_chordpro(self) -> None:
-        """Importa un cifrado ChordPro/OnSong (.cho, .chordpro, .pro, .onsong…)."""
+    def _import_file(self) -> None:
+        """Importa una canción de archivo, detectando el formato por su extensión.
+
+        Acepta los dos formatos en un solo diálogo: cancioneros/canciones
+        ``.hymnchords`` (JSON, incluye bundles) y cifrados ChordPro/OnSong
+        (.cho, .chordpro, .pro, .onsong, .txt…). El resto (importar como copia
+        nueva, avisar duplicados) lo hacen ``_import_one`` / ``_import_many``.
+        """
+        ext = song_io.SONG_FILE_EXTENSION
         path = filedialog.askopenfilename(
-            parent=self, title="Importar ChordPro",
-            filetypes=[("ChordPro / OnSong",
-                        "*.cho *.chopro *.chordpro *.pro *.crd *.onsong *.txt"),
-                       ("Todos", "*.*")],
+            parent=self, title="Importar de archivo",
+            filetypes=[
+                ("Canciones y cifrados",
+                 f"*{ext} *.cho *.chopro *.chordpro *.pro *.crd *.onsong *.txt"),
+                ("HymnChords", f"*{ext}"),
+                ("ChordPro / OnSong", "*.cho *.chopro *.chordpro *.pro *.crd *.onsong *.txt"),
+                ("Todos", "*.*"),
+            ],
         )
         if not path:
             return
+        import os
+        if path.lower().endswith(ext):
+            self._import_hymnchords(path)
+        else:
+            self._import_chordpro_file(path, fallback=os.path.splitext(
+                os.path.basename(path))[0])
+
+    def _import_hymnchords(self, path: str) -> None:
+        """Importa un archivo .hymnchords (canción suelta o cancionero)."""
+        try:
+            songs = song_io.load_songs(path)
+        except song_io.SongIOError as exc:
+            messagebox.showerror("Importar", str(exc), parent=self)
+            return
+        if not songs:
+            messagebox.showinfo("Importar", "El archivo no contiene canciones.",
+                                parent=self)
+        elif len(songs) == 1:
+            self._import_one(songs[0])
+        else:
+            self._import_many(songs)
+
+    def _import_chordpro_file(self, path: str, fallback: str) -> None:
+        """Lee y parsea un cifrado ChordPro/OnSong y lo importa como copia nueva."""
         try:
             with open(path, "r", encoding="utf-8", errors="replace") as file:
                 text = file.read()
         except OSError as exc:
-            messagebox.showerror("Importar ChordPro", str(exc), parent=self)
+            messagebox.showerror("Importar", str(exc), parent=self)
             return
-        import os
         from utils import chordpro
-        fallback = os.path.splitext(os.path.basename(path))[0]
-        song = chordpro.parse_chordpro(text, default_title=fallback)
-        self._import_one(song)
+        self._import_one(chordpro.parse_chordpro(text, default_title=fallback))
 
     def _export_chordpro(self) -> None:
         """Exporta la canción abierta a un archivo ChordPro (.cho)."""
